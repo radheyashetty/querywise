@@ -116,7 +116,7 @@ def period_question(request: AskRequest, plan: Plan, rules: list[Definition]) ->
     context = " ".join([request.text, *previous, *(r.meaning for r in rules), *(a.answer for a in request.answers),
                         *(q.title for q in plan.questions)])
     if re.search(r"\b(time|dates?|period|window|years?|months?|weeks?|days?|today|yesterday|"
-                 r"quarter|ever|since|between|during|lifetime|19\d\d|20\d\d)\b", context, re.I):
+                 r"quarters?|ever|since|lifetime|19\d\d|20\d\d)\b", context, re.I):
         return None
     evidence = " ".join([context, plan.sql or "",
                          *(o.expression for q in plan.questions for o in q.options)])

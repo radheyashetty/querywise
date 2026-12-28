@@ -32,14 +32,15 @@ def is_follow_up(text: str) -> bool:
     if requested_limit(text):
         return True
     phrase = normalize(text)
-    if re.search(r"\b(those|them|these|same|previous|above|instead|again)\b", phrase):
+    if re.search(r"\b(those|them|these|same|previous|instead|again|the above|this query)\b", phrase):
         return True
     if re.search(r"\b(change|make|filter|sort|group|break|split|limit|show|compare) (it|that|this)\b", phrase):
         return True
     # Modifier fragments depend on an earlier result. "Now show the top 3
     # customers by spend" is a complete question even with a "now" prefix.
     return bool(re.match(
-        r"^(and |also |only |just |instead |filter |group by |sort by |order by |"
+        r"^(and |also |(?:only|just) (?!show |list |give |top |bottom )|instead |"
+        r"filter |group by |sort by |order by |"
         r"break down by |exclude |include |add |remove |compare with |"
         r"(?:what about |how about |for |in )?(?:last|this|current|past|all time|20\d\d)\b)",
         phrase,

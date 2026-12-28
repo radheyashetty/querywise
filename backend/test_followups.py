@@ -88,3 +88,41 @@ def test_no_order_is_not_a_ranking(ask):
     assert not sent
     assert result["sql"] is None
     assert "grouped" in result["questions"][0]["title"]
+
+
+@pytest.mark.parametrize("text", [
+    "Show the top 3 customers by spend above 500",
+    "Only show the top 3 customers by spend",
+    "Show top 3 customers by spend between 500 and 900",
+])
+def test_standalone_amount_filters_are_not_dates_or_references(ask, text):
+    result, sent = ask(text, [unrelated])
+    assert sent[0]["conversation"] == []
+    assert result["status"] == "clarification_needed"
+
+
+def test_one_off_change_preserves_the_current_topic(ask):
+    _, sent = ask("For this query only, use a threshold of 8000.", [year])
+    assert sent[0]["conversation"] == [year]
+
+
+def test_change_outer_limit_only(ask):
+    previous = {**year, "sql": """
+        WITH subset AS (SELECT * FROM orders ORDER BY id LIMIT 10)
+        SELECT id FROM subset ORDER BY id DESC LIMIT 4
+    """}
+    result, sent = ask("Show the top 2 instead", [previous])
+    assert not sent
+    assert "LIMIT 10" in result["sql"] and result["sql"].endswith("LIMIT 2;")
+
+
+def test_dont_treat_offset_as_the_first_page(ask):
+    _, sent = ask("Top 3", [{**year, "sql": ranked + " OFFSET 10"}])
+    assert sent
+
+
+def test_preserve_answered_period_on_related_turns(ask):
+    initial = {**year, "text": "Rank customers by spend"}
+    followup = {"text": "Now add the customer name", "sql": ranked}
+    _, sent = ask("Group those by customer", [unrelated, initial, followup])
+    assert [t["text"] for t in sent[0]["conversation"]] == [initial["text"], followup["text"]]

@@ -44,7 +44,7 @@ After answering a clarification, choose **Save as term** to reuse your choice. U
 
 ## What gets remembered
 
-- Conversation history stays in the open page. Only the six most recent successful turns go to Gemini. Click an earlier question to see its SQL. Check every preview because a model can misinterpret a follow-up.
+- Conversation history stays in the open page. QueryWise sends up to six related turns to Gemini for follow-ups. A new standalone question starts with no earlier turns. A simple request like "Change that to the top 3" updates the outer limit locally when the previous query has an ordering and no offset. Click an earlier question to see its SQL. Check every preview because a model can misinterpret a follow-up.
 - **This chat only** terms clear along with the conversation on New chat, reload or source change. Editing a definition does not erase old messages. Start a new chat to discard previous context.
 - **This source in this browser** stores definitions in local storage for this browser profile and site address. Use only non-sensitive terms on trusted devices. Uploads are grouped by filename. Use distinct names for unrelated files, especially with identical schemas. Connections are grouped by host, port, database, schema and user.
 - When the imported structure changes, review and re-save paused definitions. Optional SQL expressions are checked against the active schema. Plain-English meanings are interpreted by the model.
@@ -54,4 +54,4 @@ After answering a clarification, choose **Save as term** to reuse your choice. U
     .venv/Scripts/python -m pytest -q
     npm.cmd --prefix frontend run build
 
-Tests mock Gemini. To try the two paths manually, upload the courses sample, then connect to a development database containing the same tables. Try a clear request such as “Show the average score per course ID over all time” and compare it with “Which courses are best?” Switch sources and check that earlier answers disappear.
+The default tests mock Gemini. Run `python -m pytest backend/live_memory.py -s` separately to check topic changes and overrides using the configured Gemini key and synthetic shop data. This uses API quota. To try the two paths manually, upload the courses sample, then connect to a development database containing the same tables. Try a clear request such as “Show the average score per course ID over all time” and compare it with “Which courses are best?” Switch sources and check that earlier answers disappear.
