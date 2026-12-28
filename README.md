@@ -37,7 +37,7 @@ The offline example uses fixed choices. It does not call any external service.
 
 ## Optional Gemini setup
 
-Copy .env.example to .env in the project root if it does not exist. Set GEMINI_API_KEY there. The default model is gemini-3.1-flash-lite. Use a free-tier project and keep the key out of Git.
+Expose GOOGLE_API_KEY to the backend process before starting it. Alternatively, copy .env.example to .env in the project root and fill in one key. Environment variables take priority over .env. Within each source, GOOGLE_API_KEY takes priority over GEMINI_API_KEY. The default model is gemini-3.1-flash-lite. Use a free-tier project and keep the key out of Git.
 
 Try asking “Who are the top 5 customers this year?” using Send to Gemini. The model should pick up the time period and leave the ranking metric open. The server builds the preview locally from allowed choices. It does not execute the query.
 

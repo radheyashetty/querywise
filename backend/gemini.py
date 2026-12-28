@@ -36,9 +36,14 @@ def ask_shop(question: Question):
     if not question.consent:
         raise HTTPException(400, "Confirm sharing your question with Gemini.")
     config = dotenv_values(env_file)
-    key = os.getenv("GEMINI_API_KEY") or config.get("GEMINI_API_KEY")
+    key = (
+        os.getenv("GOOGLE_API_KEY")
+        or os.getenv("GEMINI_API_KEY")
+        or config.get("GOOGLE_API_KEY")
+        or config.get("GEMINI_API_KEY")
+    )
     if not key:
-        raise HTTPException(503, "Set GEMINI_API_KEY in the local .env file first.")
+        raise HTTPException(503, "Set GOOGLE_API_KEY or GEMINI_API_KEY for the backend.")
     model = os.getenv("GEMINI_MODEL") or config.get("GEMINI_MODEL") or "gemini-3.1-flash-lite"
     if not re.fullmatch(r"gemini-[a-z0-9.-]+", model):
         raise HTTPException(503, "Check GEMINI_MODEL in .env.")

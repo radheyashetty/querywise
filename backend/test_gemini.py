@@ -16,6 +16,7 @@ question = {"text": "Who are the top 5 customers?", "consent": True}
 def offline(monkeypatch, tmp_path):
     monkeypatch.setattr(gemini, "env_file", tmp_path / ".env")
     monkeypatch.delenv("GEMINI_MODEL", raising=False)
+    monkeypatch.delenv("GOOGLE_API_KEY", raising=False)
     monkeypatch.setenv("GEMINI_API_KEY", "test-only")
     monkeypatch.setattr(httpx, "post", lambda *a, **kw: pytest.fail("unexpected API call"))
 
@@ -55,3 +56,16 @@ def test_clarification(monkeypatch, metric, period, confidence, remaining):
     assert len(result.get("questions", [])) == remaining
     assert bool(result["sql"]) == (remaining == 0)
 
+
+def test_google_env_key_takes_priority(monkeypatch):
+    monkeypatch.setenv("GOOGLE_API_KEY", "vault-placeholder")
+    gemini.env_file.write_text("GEMINI_API_KEY=local-placeholder")
+
+    def respond(url, **kwargs):
+        assert kwargs["headers"]["x-goog-api-key"] == "vault-placeholder"
+        return httpx.Response(429, request=httpx.Request("POST", url))
+
+    monkeypatch.setattr(httpx, "post", respond)
+    result = client.post(path, json=question)
+    assert result.status_code == 429
+    assert "vault-placeholder" not in result.text
