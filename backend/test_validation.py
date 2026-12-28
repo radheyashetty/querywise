@@ -43,3 +43,17 @@ def test_metric_choices():
     check_expression("AVG(marks.score)", tables)
     with pytest.raises((ValueError, SqlglotError)):
         check_expression("SUM(marks.fees)", tables)
+
+
+def test_choice_labels_match_the_calculation():
+    from backend.validation import option_label
+
+    courses = [Table(**t) for t in read_schema(
+        "CREATE TABLE campus.grades(student_id int, graded_at date)"
+    )]
+    count = check_expression("COUNT(campus.grades.student_id)", courses)
+    assert option_label(count, "Enrollment") == "Rows with a non-null student_id"
+    distinct = check_expression("COUNT(DISTINCT grades.student_id)", courses)
+    assert option_label(distinct, "Class size") == "Distinct student_id values"
+    period = check_expression("grades.graded_at >= CURRENT_DATE - INTERVAL '6 months'", courses)
+    assert option_label(period, "Semester") == "Last 6 months by graded_at"

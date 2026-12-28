@@ -67,3 +67,29 @@ def check_expression(expression: str, tables: list[Table]):
         raise ValueError("Subqueries cannot be used as options.")
     sources = ", ".join(table.name for table in tables)
     check_query(f"{query.sql(dialect='postgres', comments=False)} FROM {sources}", tables)
+    return query.expressions[0]
+
+
+def option_label(expression: exp.Expression, fallback: str) -> str:
+    """Keep counts and rolling windows literal when the business meaning is unknown."""
+    if isinstance(expression, exp.Count):
+        target = expression.this
+        if isinstance(target, exp.Star):
+            return "Number of rows"
+        if isinstance(target, exp.Column):
+            return f"Rows with a non-null {target.name}"
+        if isinstance(target, exp.Distinct) and len(target.expressions) == 1:
+            column = target.expressions[0]
+            if isinstance(column, exp.Column):
+                return f"Distinct {column.name} values"
+    if isinstance(expression, (exp.GTE, exp.GT)) and isinstance(expression.this, exp.Column):
+        cutoff = expression.expression
+        if isinstance(cutoff, exp.Sub) and isinstance(cutoff.this, (exp.CurrentDate, exp.CurrentTimestamp)):
+            interval = cutoff.expression
+            if isinstance(interval, exp.Interval) and interval.this.name.isdigit():
+                count = interval.this.name
+                unit = interval.text("unit").lower().rstrip("s")
+                if unit:
+                    suffix = "" if count == "1" else "s"
+                    return f"Last {count} {unit}{suffix} by {expression.this.name}"
+    return fallback
