@@ -41,6 +41,7 @@ e.g. COUNT(orders.id), SUM(orders.amount), orders.created_at >= NOW() - INTERVAL
 Use TRUE for all time. Use [] for open input if there are no meaningful choices.
 - insufficient_schema: sql null, questions [], explain missing data such as cost for profit.
 - unsupported_request: sql null, questions [], for changes to data or non-query requests.
+Explain what the preview would do. It has never run. Never say records were retrieved or calculated.
 Do not invent query results. Keep messages concise. Never include SQL in the message."""
 
 
@@ -188,6 +189,8 @@ def answer_question(request: AskRequest):
     ]
     try:
         result["sql"] = check_query(plan.sql or "", request.tables)
+        if re.search(r"\b(retrieved|executed|fetched|returned|calculated)\b", plan.message, re.I):
+            result["message"] = "Review the proposed query below. No data has been fetched."
     except (ValueError, SqlglotError, RecursionError):
         result.update(status="validation_failed",
                       message="The SQL failed the schema or read-only checks. Try naming the tables and fields.")

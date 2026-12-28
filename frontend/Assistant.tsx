@@ -115,6 +115,7 @@ export default function Assistant({ tables, workspace }: { tables: Table[]; work
       {last.definitions.map(d => <div className="applied" key={d.term}>
         Used <b>{d.term}</b> · {d.meaning}
       </div>)}
+      <p><b>SQL preview</b> &middot; Not executed</p>
       <p>{last.message}</p>
       <pre>{last.sql}</pre>
       <div className="actions">
@@ -124,7 +125,6 @@ export default function Assistant({ tables, workspace }: { tables: Table[]; work
             setCopied(true)
           } catch { setError("Select the SQL text and copy it manually.") }
         }}>{copied ? "Copied" : "Copy SQL"}</button>
-        <span>SQL preview · Not executed</span>
       </div>
     </section>}
     <form className="composer" onSubmit={e => { e.preventDefault(); ask() }}>
@@ -160,12 +160,12 @@ export default function Assistant({ tables, workspace }: { tables: Table[]; work
           {busy ? "Checking schema…" : questions.length ? "Confirm and send" : "Ask Gemini"}
         </button>
         {(result || error) && <button type="button" className="secondary" disabled={busy}
-          onClick={() => { reset(); setText("") }}>New question</button>}
+          onClick={() => { reset(); setText("") }}>Clear draft</button>}
       </div>
     </form>
     {error && <p role="alert">{error}</p>}
     {result && !questions.length && <section aria-live="polite" className="response">
-      <strong>{result.sql ? "SQL preview" : result.status.replaceAll("_", " ")}</strong>
+      <strong>{result.status.replaceAll("_", " ")}</strong>
       <p>{result.message}</p>
     </section>}
   </article>

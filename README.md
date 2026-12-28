@@ -26,11 +26,28 @@ The schema explorer and the shop's offline ranking example work without an API k
 
 ## Ask and refine
 
-Ask Gemini sends the question, previous clarifications for that question, table and column names, types and key information to Google. Use only non-sensitive schemas and questions. The app does not send database rows, credentials or the raw file. The combined model input is limited to 100,000 characters.
+Ask Gemini sends the question, confirmed choices, matching definitions, up to six previous turns including SQL, table and column names, types and key information to Google. Use only non-sensitive schemas and questions. The app does not send database rows, credentials or the raw file. The combined model input is limited to 100,000 characters.
 
-Review the suggested expressions or type custom answers, then choose **Confirm and send**. Suggestions are never accepted automatically. Editing the question or changing sources clears the choices.
+Review the suggested expressions or type custom answers, then choose **Confirm and send**. Suggestions are never accepted automatically. Editing a draft clears unsubmitted choices. Changing sources starts a new chat.
 
 The backend checks candidate expressions and SQL with SQLGlot. It rejects unknown tables, unresolved columns, multiple statements and unsupported operations. These are static checks. They cannot establish business meaning, guarantee correct joins or replace PostgreSQL type checking. Generated SQL is a preview only. The application does not execute it or return database rows.
+
+## Try a follow-up
+
+1. Open **Business glossary** on the example shop and choose **Add term**.
+2. Define **VIP customer** as a customer whose total lifetime order value exceeds 5000. The optional SQL expression is `SUM(orders.total_amount) > 5000`.
+3. Save it and ask "List VIP customers with names and total spend, highest spend first."
+4. Ask "Now show just the top 3." Compare the previews. The threshold should remain and the query should add `LIMIT 3`.
+5. Try "For this query only, use a threshold of 8000." A one-off override leaves the saved definition unchanged.
+
+After answering a clarification, choose **Save as term** to reuse your choice. Use the saved phrase in future questions. Matching ignores case, accepts underscores as spaces and handles a trailing plural s. Synonyms may need clarification.
+
+## What gets remembered
+
+- Conversation history stays in the open page. Only the six most recent successful turns go to Gemini. Click an earlier question to see its SQL. Check every preview because a model can misinterpret a follow-up.
+- **This chat only** terms clear along with the conversation on New chat, reload or source change. Editing a definition does not erase old messages. Start a new chat to discard previous context.
+- **This source in this browser** stores definitions in local storage for this browser profile and site address. Use only non-sensitive terms on trusted devices. Uploads are grouped by filename. Use distinct names for unrelated files, especially with identical schemas. Connections are grouped by host, port, database, schema and user.
+- When the imported structure changes, review and re-save paused definitions. Optional SQL expressions are checked against the active schema. Plain-English meanings are interpreted by the model.
 
 ## Test
 
