@@ -11,6 +11,7 @@ from sqlglot.errors import SqlglotError
 
 from . import gemini
 from .catalog import Table, describe
+from .context import active_history, requested_limit, resize_query, single_total
 from .glossary import Definition, relevant_rules
 from .validation import check_expression, check_query, option_label
 
@@ -110,14 +111,8 @@ def period_question(request: AskRequest, plan: Plan, rules: list[Definition]) ->
     """Catch event rankings where the model asked for a metric but missed the window."""
     if not re.search(r"\b(top|bottom|best|worst|highest|lowest)\b", request.text, re.I):
         return None
-    # A follow-up that just changes the limit keeps the selected time window.
-    previous = []
-    if request.history and re.search(
-        r"^(?:and |now |then |only |instead |same |show (?:me )?(?:the )?(?:top|bottom) |make |limit |top |bottom |what about |how about )",
-        request.text.strip(), re.I
-    ):
-        for turn in request.history:
-            previous.extend([turn.text, *(a.answer for a in turn.answers)])
+    previous = [text for turn in request.history
+                for text in [turn.text, *(a.answer for a in turn.answers)]]
     context = " ".join([request.text, *previous, *(r.meaning for r in rules), *(a.answer for a in request.answers),
                         *(q.title for q in plan.questions)])
     if re.search(r"\b(time|dates?|period|window|years?|months?|weeks?|days?|today|yesterday|"
@@ -157,6 +152,28 @@ def answer_question(request: AskRequest):
             check_query(turn.sql, request.tables)
         except (ValueError, SqlglotError, RecursionError):
             raise HTTPException(409, "This conversation no longer matches the schema. Start a new chat.")
+    history = active_history(request.text, request.history)
+    request = request.model_copy(update={"history": history})
+    limit = requested_limit(request.text)
+    if limit and history and not request.answers:
+        if single_total(history[-1].sql):
+            question = Clarification(
+                title="The last query gives one total. What should be grouped and ranked?",
+                options=[],
+            )
+            return {
+                "status": "clarification_needed", "sql": None, "message": question.title,
+                "questions": grounded_questions([question], request.tables),
+                "assumptions_used": [], "definitions_used": [],
+            }
+        edited = resize_query(history[-1].sql, limit)
+        if edited:
+            return {
+                "status": "success", "message": f"Kept the previous ordering and filters. Limit: {limit}.",
+                "sql": check_query(edited, request.tables), "questions": [],
+                "assumptions_used": history[-1].answers, "definitions_used": [],
+            }
+
     rules = relevant_rules(request.text, request.glossary, request.tables)
     payload = json.dumps({
         "glossary": [rule.model_dump() for rule in rules],
