@@ -1,21 +1,12 @@
 # QueryWise
 
-What does “top customer” mean? The person who spent the most, or the one who placed the most orders?
+Ask a question about a PostgreSQL schema, clarify what you mean and review the SQL before running it.
 
-I'm building a PostgreSQL assistant that can ask that question before writing a query. The first step is reading the tables available to it.
+For example, upload [courses.sql](samples/courses.sql) and ask **Which are the top 3 courses?** You might mean the highest average grade or the most students with recorded grades. Pick a metric, specify a time window and review the resulting query. You can type a definition if the suggestions don't fit.
 
-## Run the tests
+## Run locally
 
-From the project root, with Python 3.14 and an activated virtual environment:
-
-    python -m pip install -r backend/requirements.txt
-    python -m pytest
-
-The example in samples/shop.sql contains two tables and no customer data.
-
-## Try the schema explorer
-
-Use Node 24 and Python 3.14. From the root of the checkout in PowerShell:
+Use Python 3.14 and Node 24. In PowerShell, start in the project root.
 
     python -m venv .venv
     .venv/Scripts/python -m pip install -r backend/requirements.txt
@@ -23,22 +14,27 @@ Use Node 24 and Python 3.14. From the root of the checkout in PowerShell:
     npm.cmd --prefix frontend run build
     .venv/Scripts/python -m uvicorn backend.main:app
 
-Open http://127.0.0.1:8000. For frontend development, run npm run dev in frontend with the API on port 8000.
+Open http://127.0.0.1:8000. Keep the server on loopback. There is no user authentication. For frontend development, run npm run dev in frontend while the API is on port 8000.
 
-- Try the example shop or upload a UTF-8 PostgreSQL file (CREATE TABLE only, 5 MB, 50 tables). The parser displays definitions without running the file. It does not check every PostgreSQL constraint.
-- To inspect a development database, enter a dedicated read-only account and a schema name. Remote hosts need a trusted TLS certificate. The backend reads metadata and closes the connection. It does not fetch rows or save the password.
-- Run this locally on loopback only. There is no user authentication. No Gemini key is needed for schema inspection.
+The schema explorer and the shop's offline ranking example work without an API key. To ask your own questions, set GOOGLE_API_KEY for the backend or copy .env.example to .env and fill in the key. GEMINI_API_KEY also works. Process variables take priority over the file. Within each source GOOGLE_API_KEY wins. The default model is gemini-3.1-flash-lite.
 
-## Try the ranking example
+## Choose a source
 
-Click **Try the clarification demo** under the sample shop. Choose how to rank customers and a time period in either order. The API only returns a SQL preview after both choices. Try changing the metric and compare SUM with COUNT.
+- **SQL file** — Upload UTF-8 PostgreSQL CREATE TABLE definitions, optionally followed by ALTER TABLE ADD CONSTRAINT. Limit files to 5 MB and 50 tables. Omit data, permissions and unrelated dump commands. Uploaded SQL is parsed locally and never executed.
+- **PostgreSQL** — Use a dedicated read-only account and choose a schema with up to 50 readable tables. Remote hosts require a trusted TLS certificate. The backend reads metadata, closes the connection and keeps no database password. Reconnect to refresh the snapshot.
+- **Sample shop** — Try “Who are the top five customers this year?” or expand the offline example.
 
-The offline example uses fixed choices. It does not call any external service.
+## Ask and refine
 
-## Optional Gemini setup
+Ask Gemini sends the question, previous clarifications for that question, table and column names, types and key information to Google. Use only non-sensitive schemas and questions. The app does not send database rows, credentials or the raw file. The combined model input is limited to 100,000 characters.
 
-Expose GOOGLE_API_KEY to the backend process before starting it. Alternatively, copy .env.example to .env in the project root and fill in one key. Environment variables take priority over .env. Within each source, GOOGLE_API_KEY takes priority over GEMINI_API_KEY. The default model is gemini-3.1-flash-lite. Use a free-tier project and keep the key out of Git.
+Review the suggested expressions or type custom answers, then choose **Confirm and send**. Suggestions are never accepted automatically. Editing the question or changing sources clears the choices.
 
-Try asking “Who are the top 5 customers this year?” using Send to Gemini. The model should pick up the time period and leave the ranking metric open. The server builds the preview locally from allowed choices. It does not execute the query.
+The backend checks candidate expressions and SQL with SQLGlot. It rejects unknown tables, unresolved columns, multiple statements and unsupported operations. These are static checks. They cannot establish business meaning, guarantee correct joins or replace PostgreSQL type checking. Generated SQL is a preview only. The application does not execute it or return database rows.
 
-Only top-five customer rankings on the sample shop are supported. The question and fixed sample schema are sent to Google. Use synthetic questions only. Tests use fake provider responses so they run without an API key.
+## Test
+
+    .venv/Scripts/python -m pytest -q
+    npm.cmd --prefix frontend run build
+
+Tests mock Gemini. To try the two paths manually, upload the courses sample, then connect to a development database containing the same tables. Try a clear request such as “Show the average score per course ID over all time” and compare it with “Which courses are best?” Switch sources and check that earlier answers disappear.
