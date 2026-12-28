@@ -9,6 +9,7 @@ from pydantic import BaseModel, Field, SecretStr
 from sqlglot.errors import SqlglotError
 
 from backend.assistant import AskRequest, answer_question
+from backend.glossary import DefinitionRequest, validate_definition
 from backend.gemini import Question, ask_shop
 from backend.ranking import Ranking, rank_customers
 from backend.schema_reader import read_schema
@@ -102,6 +103,11 @@ def get_tables(db, namespace):
             "constraints": [row[0] for row in constraints],
         })
     return tables
+
+
+@app.post("/api/glossary/validate")
+def validate_rule(request: DefinitionRequest):
+    return validate_definition(request)
 
 
 @app.post("/api/ask")
