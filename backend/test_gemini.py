@@ -26,13 +26,15 @@ def test_missing_key_and_consent(monkeypatch):
     assert client.post(path, json=question).status_code == 503
 
 
-@pytest.mark.parametrize("code", [429, 502])
+@pytest.mark.parametrize("code", [402, 429, 502])
 def test_provider_error(monkeypatch, code):
     monkeypatch.setattr(httpx, "post", lambda url, **kw: httpx.Response(
         code, request=httpx.Request("POST", url), text="private provider details"))
     result = client.post(path, json=question)
     assert result.status_code == code
     assert "private" not in result.text
+    if code == 402:
+        assert "free-tier" in result.json()["detail"]
 
 
 @pytest.mark.parametrize("metric,period,confidence,remaining", [
@@ -52,3 +54,4 @@ def test_clarification(monkeypatch, metric, period, confidence, remaining):
     result = client.post(path, json=question).json()
     assert len(result.get("questions", [])) == remaining
     assert bool(result["sql"]) == (remaining == 0)
+

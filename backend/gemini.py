@@ -54,6 +54,10 @@ def ask_shop(question: Question):
     }
     try:
         response = httpx.post(url, headers={"x-goog-api-key": key}, json=payload, timeout=20)
+        if response.status_code == 402:
+            raise HTTPException(
+                402, "Gemini reported a billing issue. Check free-tier access in AI Studio or use the offline example."
+            )
         if response.status_code == 429:
             raise HTTPException(429, "Gemini quota reached. Try the offline example.")
         response.raise_for_status()
@@ -68,3 +72,4 @@ def ask_shop(question: Question):
     if intent.confidence < 0.9:
         choices = Ranking()
     return {**rank_customers(choices), "answers": choices.model_dump(exclude_none=True)}
+
