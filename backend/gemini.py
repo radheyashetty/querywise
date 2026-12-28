@@ -1,4 +1,4 @@
-"""Use Gemini to interpret a question. SQL stays in the local ranking code."""
+"""Gemini client and the original shop example."""
 
 import os
 import re
@@ -35,6 +35,16 @@ class Intent(Ranking):
 def ask_shop(question: Question):
     if not question.consent:
         raise HTTPException(400, "Confirm sharing your question with Gemini.")
+    intent = generate(instructions, question.text, Intent)
+    if not intent.supported:
+        return {"status": "unsupported_request", "sql": None}
+    choices = Ranking(metric=intent.metric, period=intent.period)
+    if intent.confidence < 0.9:
+        choices = Ranking()
+    return {**rank_customers(choices), "answers": choices.model_dump(exclude_none=True)}
+
+
+def generate(system: str, text: str, output: type[BaseModel]):
     config = dotenv_values(env_file)
     key = (
         os.getenv("GOOGLE_API_KEY")
@@ -50,15 +60,15 @@ def ask_shop(question: Question):
 
     url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
     payload = {
-        "systemInstruction": {"parts": [{"text": instructions}]},
-        "contents": [{"role": "user", "parts": [{"text": question.text}]}],
+        "systemInstruction": {"parts": [{"text": system}]},
+        "contents": [{"role": "user", "parts": [{"text": text}]}],
         "generationConfig": {
             "responseMimeType": "application/json",
-            "responseJsonSchema": Intent.model_json_schema(),
+            "responseJsonSchema": output.model_json_schema(),
         },
     }
     try:
-        response = httpx.post(url, headers={"x-goog-api-key": key}, json=payload, timeout=20)
+        response = httpx.post(url, headers={"x-goog-api-key": key}, json=payload, timeout=45)
         if response.status_code == 402:
             raise HTTPException(
                 402, "Gemini reported a billing issue. Check free-tier access in AI Studio or use the offline example."
@@ -67,14 +77,6 @@ def ask_shop(question: Question):
             raise HTTPException(429, "Gemini quota reached. Try the offline example.")
         response.raise_for_status()
         raw = response.json()["candidates"][0]["content"]["parts"][0]["text"]
-        intent = Intent.model_validate_json(raw)
+        return output.model_validate_json(raw)
     except (httpx.HTTPError, KeyError, IndexError, TypeError, ValueError):
         raise HTTPException(502, "Could not read a valid Gemini response.") from None
-
-    if not intent.supported:
-        return {"status": "unsupported_request", "sql": None}
-    choices = Ranking(metric=intent.metric, period=intent.period)
-    if intent.confidence < 0.9:
-        choices = Ranking()
-    return {**rank_customers(choices), "answers": choices.model_dump(exclude_none=True)}
-

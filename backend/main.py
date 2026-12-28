@@ -8,6 +8,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, SecretStr
 from sqlglot.errors import SqlglotError
 
+from backend.assistant import AskRequest, answer_question
 from backend.gemini import Question, ask_shop
 from backend.ranking import Ranking, rank_customers
 from backend.schema_reader import read_schema
@@ -101,6 +102,11 @@ def get_tables(db, namespace):
             "constraints": [row[0] for row in constraints],
         })
     return tables
+
+
+@app.post("/api/ask")
+def query_schema(request: AskRequest):
+    return answer_question(request)
 
 
 @app.post("/api/sample/ask")
