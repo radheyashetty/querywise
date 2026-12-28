@@ -33,4 +33,12 @@ Open http://127.0.0.1:8000. For frontend development, run npm run dev in fronten
 
 Click **Try the clarification demo** under the sample shop. Choose how to rank customers and a time period in either order. The API only returns a SQL preview after both choices. Try changing the metric and compare SUM with COUNT.
 
-This is a fixed example tied to the sample tables. Free-form questions, generated schemas and query execution are still on the roadmap. No requests go to an AI provider yet.
+The offline example uses fixed choices. It does not call any external service.
+
+## Optional Gemini setup
+
+Copy .env.example to .env in the project root if it does not exist. Set GEMINI_API_KEY there. The default model is gemini-3.1-flash-lite. Use a free-tier project and keep the key out of Git.
+
+Try asking “Who are the top 5 customers this year?” using Send to Gemini. The model should pick up the time period and leave the ranking metric open. The server builds the preview locally from allowed choices. It does not execute the query.
+
+Only top-five customer rankings on the sample shop are supported. The question and fixed sample schema are sent to Google. Use synthetic questions only. Tests use fake provider responses so they run without an API key.

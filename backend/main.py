@@ -8,6 +8,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, SecretStr
 from sqlglot.errors import SqlglotError
 
+from backend.gemini import Question, ask_shop
 from backend.ranking import Ranking, rank_customers
 from backend.schema_reader import read_schema
 
@@ -102,6 +103,11 @@ def get_tables(db, namespace):
     return tables
 
 
+@app.post("/api/sample/ask")
+def ask(question: Question):
+    return ask_shop(question)
+
+
 @app.post("/api/sample/ranking")
 def ranking(request: Ranking):
     return rank_customers(request)
@@ -110,4 +116,5 @@ def ranking(request: Ranking):
 build = root / "frontend/dist"
 if build.exists():
     app.mount("/", StaticFiles(directory=build, html=True))
+
 

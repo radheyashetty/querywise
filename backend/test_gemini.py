@@ -1,0 +1,54 @@
+import json
+
+import httpx
+import pytest
+from fastapi.testclient import TestClient
+
+from backend import gemini
+from backend.main import app
+
+client = TestClient(app)
+path = "/api/sample/ask"
+question = {"text": "Who are the top 5 customers?", "consent": True}
+
+
+@pytest.fixture(autouse=True)
+def offline(monkeypatch, tmp_path):
+    monkeypatch.setattr(gemini, "env_file", tmp_path / ".env")
+    monkeypatch.delenv("GEMINI_MODEL", raising=False)
+    monkeypatch.setenv("GEMINI_API_KEY", "test-only")
+    monkeypatch.setattr(httpx, "post", lambda *a, **kw: pytest.fail("unexpected API call"))
+
+
+def test_missing_key_and_consent(monkeypatch):
+    assert client.post(path, json={**question, "consent": False}).status_code == 400
+    monkeypatch.delenv("GEMINI_API_KEY")
+    assert client.post(path, json=question).status_code == 503
+
+
+@pytest.mark.parametrize("code", [429, 502])
+def test_provider_error(monkeypatch, code):
+    monkeypatch.setattr(httpx, "post", lambda url, **kw: httpx.Response(
+        code, request=httpx.Request("POST", url), text="private provider details"))
+    result = client.post(path, json=question)
+    assert result.status_code == code
+    assert "private" not in result.text
+
+
+@pytest.mark.parametrize("metric,period,confidence,remaining", [
+    (None, None, 1, 2), ("orders", None, 1, 1),
+    ("value", "year", 0.6, 2), ("orders", "month", 0.99, 0)
+])
+def test_clarification(monkeypatch, metric, period, confidence, remaining):
+    intent = dict(supported=True, metric=metric, period=period, confidence=confidence)
+
+    def respond(url, **kwargs):
+        assert "test-only" not in url + str(kwargs["json"])
+        part = {"text": json.dumps(intent)}
+        return httpx.Response(200, request=httpx.Request("POST", url),
+                              json={"candidates": [{"content": {"parts": [part]}}]})
+
+    monkeypatch.setattr(httpx, "post", respond)
+    result = client.post(path, json=question).json()
+    assert len(result.get("questions", [])) == remaining
+    assert bool(result["sql"]) == (remaining == 0)
