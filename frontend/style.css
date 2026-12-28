@@ -28,3 +28,8 @@ code { margin-left: auto; color: #536375 }
 small, footer { width: 100%; font: 12px/1.5 monospace; color: #126c5a }
 [role=alert] { color: #92271d; background: #ffeae4; padding: 12px }
 @media(max-width: 750px) { main { display: block } aside { padding: 20px } }
+.demo { margin-top: 24px; padding: 20px }
+.demo button { width: auto; margin-right: 10px }
+fieldset { border: none; padding: 0; margin: 8px 0 }
+legend { margin-bottom: 6px }
+pre { overflow-x: auto; background: #142f38; color: #ddf6ec; padding: 15px; border-radius: 8px }

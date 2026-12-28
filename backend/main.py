@@ -8,6 +8,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, SecretStr
 from sqlglot.errors import SqlglotError
 
+from backend.ranking import Ranking, rank_customers
 from backend.schema_reader import read_schema
 
 app = FastAPI(title="QueryWise")
@@ -101,6 +102,12 @@ def get_tables(db, namespace):
     return tables
 
 
+@app.post("/api/sample/ranking")
+def ranking(request: Ranking):
+    return rank_customers(request)
+
+
 build = root / "frontend/dist"
 if build.exists():
     app.mount("/", StaticFiles(directory=build, html=True))
+

@@ -24,3 +24,15 @@ def test_invalid_connection():
     result = client.post("/api/connect", json={"port": -1, "password": "sample-secret"})
     assert result.status_code == 422
     assert "sample-secret" not in result.text
+
+
+def test_ranking_requires_both_answers():
+    path = "/api/sample/ranking"
+    assert client.post(path, json={}).json()["sql"] is None
+    partial = client.post(path, json={"metric": "orders"}).json()
+    assert partial["sql"] is None
+    assert [q["id"] for q in partial["questions"]] == ["period"]
+    result = client.post(path, json={"metric": "orders", "period": "month"}).json()
+    assert "COUNT(o.id)" in result["sql"]
+    assert "30 days" in result["sql"]
+    assert client.post(path, json={"metric": "profit"}).status_code == 422

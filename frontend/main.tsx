@@ -1,3 +1,4 @@
+import RankingDemo from './RankingDemo'
 import { useEffect, useState, type SubmitEvent } from "react"
 import { createRoot } from "react-dom/client"
 import "./style.css"
@@ -21,6 +22,7 @@ function Explorer({ tables }: { tables: Table[] }) {
 
 function App() {
   const [tables, setTables] = useState<Table[]>([])
+  const [sample, setSample] = useState(false)
   const [source, setSource] = useState("")
   const [error, setError] = useState("")
   const [busy, setBusy] = useState(false)
@@ -33,6 +35,7 @@ function App() {
       const response = await fetch("/api/" + path, options)
       const data = await response.json()
       if (!response.ok) throw new Error(data.detail)
+      setSample(path === "sample")
       setTables(data)
       setSource(label)
       setConnecting(false)
@@ -92,11 +95,13 @@ function App() {
       <div className="workspace">
         <h1>Schema explorer</h1>
         {error && <p role="alert">{error}</p>}
-        <p aria-live="polite">{busy ? "Reading schema…" : source + "  /  " + tables.length + " tables"}</p>
+        <p aria-live="polite">{busy ? "Reading schema…" : source + "  /  " + tables.length + (tables.length === 1 ? " table" : " tables")}</p>
         <Explorer tables={tables} />
+        {sample && <RankingDemo />}
       </div>
     </main>
   </>
 }
 
 createRoot(document.getElementById("root")!).render(<App />)
+
