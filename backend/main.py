@@ -20,7 +20,7 @@ max_bytes = 5_000_000
 @app.exception_handler(RequestValidationError)
 async def invalid_request(request: Request, error: RequestValidationError):
     # Avoid reflecting a submitted password in validation errors.
-    return JSONResponse({"detail": "Check the required fields and port."}, 422)
+    return JSONResponse({"detail": "Check the request fields, schema size and required values."}, 422)
 
 
 @app.get("/api/sample")
@@ -69,7 +69,7 @@ def inspect_database(settings: Connection):
 
 def get_tables(db, namespace):
     rows = db.execute("""
-        SELECT c.oid, c.relname
+        SELECT c.oid, quote_ident(n.nspname) || '.' || quote_ident(c.relname)
         FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
         WHERE n.nspname = %s AND c.relkind IN ('r', 'p')
           AND has_table_privilege(c.oid, 'SELECT')

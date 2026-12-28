@@ -10,13 +10,27 @@ def read_schema(sql: str) -> list[dict]:
     for statement in sqlglot.parse(sql, read="postgres"):
         if statement is None:
             continue
+        if isinstance(statement, exp.Alter) and statement.kind == "TABLE":
+            alter = normalize_identifiers(statement, dialect="postgres")
+            name = alter.this.sql(dialect="postgres", comments=False)
+            actions = alter.args.get("actions") or []
+            if name not in tables or not actions or not all(
+                isinstance(action, exp.AddConstraint) for action in actions
+            ):
+                raise ValueError("Only ADD CONSTRAINT on an imported table is supported.")
+            for action in actions:
+                tables[name]["constraints"].extend(
+                    rule.sql(dialect="postgres", comments=False) for rule in action.expressions
+                )
+            continue
+
         if not (
             isinstance(statement, exp.Create)
             and statement.kind == "TABLE"
             and isinstance(statement.this, exp.Schema)
             and not statement.expression
         ):
-            raise ValueError("Upload only CREATE TABLE statements, without data.")
+            raise ValueError("Use CREATE TABLE and ALTER TABLE ADD CONSTRAINT only, without data.")
 
         definition = normalize_identifiers(statement.this, dialect="postgres")
         name = definition.this.sql(dialect="postgres", comments=False)
