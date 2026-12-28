@@ -1,0 +1,30 @@
+* { box-sizing: border-box }
+body { font: 15px/1.5 "Segoe UI", sans-serif; color: #152c32; background: #f7f9fa }
+header, h3, .column { display: flex; align-items: center; gap: 10px }
+header { background: #102c34; color: white; padding: 16px 28px; font-size: 21px; font-weight: 650 }
+header b { background: #91efd4; color: #103b35; padding: 1px 9px; border-radius: 9px }
+header span { margin-left: auto; color: #ace0d6; font: 13px monospace }
+main { display: grid; grid-template-columns: 276px 1fr; min-height: calc(100vh - 66px) }
+aside { padding: 30px 24px; background: white; border-right: 1px solid #dce4e6 }
+.workspace { padding: 28px 4vw; min-width: 0 }
+h1, h2, h3 { margin: 0 }
+h1 { font-size: 29px; letter-spacing: -1px }
+h2 { margin-bottom: 18px; font-size: 18px }
+p { color: #506474; margin: 8px 0 24px }
+aside p, label { font-size: 14px }
+button, input:not([hidden]) { width: 100%; padding: 10px; border-radius: 7px; margin-bottom: 10px; font: inherit }
+input { border: 1px solid #bccdd0 }
+label { text-transform: capitalize }
+button { background: #096e60; border: 1px solid transparent; color: white; cursor: pointer; font-weight: 600 }
+button:hover { filter: brightness(.92) }
+button:disabled { opacity: .6 }
+.secondary, .link { background: white; border-color: #cad7db; color: #185d55 }
+.link { text-align: left; border: 0; padding: 0 }
+.cards { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(330px,100%),1fr)); gap: 20px; align-items: start }
+article { border-radius: 12px; border: 1px solid #d4e0e2; background: white; overflow: hidden; overflow-wrap: anywhere }
+h3 { padding: 14px 18px; background: #e6f4f0; color: #12574f }
+.column, footer { border-top: 1px solid #e6ebed; padding: 13px 18px; flex-wrap: wrap; gap: 5px }
+code { margin-left: auto; color: #536375 }
+small, footer { width: 100%; font: 12px/1.5 monospace; color: #126c5a }
+[role=alert] { color: #92271d; background: #ffeae4; padding: 12px }
+@media(max-width: 750px) { main { display: block } aside { padding: 20px } }

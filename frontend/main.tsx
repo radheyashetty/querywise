@@ -1,0 +1,102 @@
+import { useEffect, useState, type SubmitEvent } from "react"
+import { createRoot } from "react-dom/client"
+import "./style.css"
+
+type Column = { name: string; type: string; constraints: string[] }
+type Table = { name: string; columns: Column[]; constraints: string[] }
+
+function Explorer({ tables }: { tables: Table[] }) {
+  return <section className="cards">
+    {tables.map(table => <article key={table.name}>
+      <h3><span aria-hidden="true">▦</span> {table.name}</h3>
+      {table.columns.map(column => <div className="column" key={column.name}>
+        <strong>{column.name}</strong>
+        <code>{column.type}</code>
+        {column.constraints.length > 0 && <small>{column.constraints.join(" · ")}</small>}
+      </div>)}
+      {table.constraints.map(rule => <footer key={rule}>{rule}</footer>)}
+    </article>)}
+  </section>
+}
+
+function App() {
+  const [tables, setTables] = useState<Table[]>([])
+  const [source, setSource] = useState("")
+  const [error, setError] = useState("")
+  const [busy, setBusy] = useState(false)
+  const [connecting, setConnecting] = useState(false)
+
+  async function load(label: string, path: string, options?: RequestInit) {
+    setError("")
+    setBusy(true)
+    try {
+      const response = await fetch("/api/" + path, options)
+      const data = await response.json()
+      if (!response.ok) throw new Error(data.detail)
+      setTables(data)
+      setSource(label)
+      setConnecting(false)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not load schema.")
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  function connect(event: SubmitEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const fields = Object.fromEntries(new FormData(event.currentTarget))
+    load(String(fields.database), "connect", {
+      method: "POST", headers: {"Content-Type": "application/json"},
+      body: JSON.stringify(fields),
+    })
+  }
+
+  useEffect(() => { load("shop.sql", "sample") }, [])
+
+  return <>
+    <header><b>Q</b> QueryWise <span>PostgreSQL</span></header>
+    <main>
+      <aside>
+        <h2>Data source</h2>
+        <button disabled={busy} onClick={() => document.getElementById("file")?.click()}>
+          ↑ &nbsp; Upload SQL file
+        </button>
+        <input hidden id="file" type="file" accept=".sql" onChange={event => {
+          const file = event.target.files?.[0]
+          if (!file) return
+          const body = new FormData()
+          body.append("file", file)
+          load(file.name, "upload", { method: "POST", body })
+          event.target.value = ""
+        }} />
+        <button className="secondary" disabled={busy} onClick={() => setConnecting(!connecting)}>
+          {connecting ? "Cancel" : "Connect PostgreSQL"}
+        </button>
+        {connecting ? <form onSubmit={connect}>
+          <p>Use a read-only account. The connection closes after import.</p>
+          {Object.entries({host:"localhost", port:"5432", database:"", namespace:"public",
+                           username:"", password:""}).map(([name, value]) =>
+            <label key={name}>{name === "namespace" ? "schema" : name}
+              <input name={name} defaultValue={value} required
+                type={name === "password" ? "password" : name === "port" ? "number" : "text"}/>
+            </label>)}
+          <button disabled={busy}>Read schema</button>
+        </form> : <>
+          <p>Use a UTF-8 file with CREATE TABLE statements only. Up to 5 MB.</p>
+          <button className="link" disabled={busy} onClick={() => load("shop.sql", "sample")}>
+            Load example shop
+          </button>
+        </>}
+      </aside>
+      <div className="workspace">
+        <h1>Schema explorer</h1>
+        {error && <p role="alert">{error}</p>}
+        <p aria-live="polite">{busy ? "Reading schema…" : source + "  /  " + tables.length + " tables"}</p>
+        <Explorer tables={tables} />
+      </div>
+    </main>
+  </>
+}
+
+createRoot(document.getElementById("root")!).render(<App />)
