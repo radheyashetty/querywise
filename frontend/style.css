@@ -60,3 +60,17 @@ details.demo { padding: 0 }
 main { grid-template-columns: 276px minmax(0,1fr) }
 .workspace { overflow-wrap: anywhere }
 @media(max-width: 750px) { .assistant { padding: 14px } aside p { margin-bottom: 8px } }
+.chat-title { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 18px }
+.chat-title button, .book button, .choice-summary button { width: auto; margin: 0; padding: 8px 14px; font-size: 14px }
+.book, .past { border: 1px solid #dce4e6; border-radius: 9px; margin: 14px 0; padding: 12px 16px }
+.book { background: #f1f9f6 }
+.book summary, .past summary { cursor: pointer; font-weight: 600; color: #185d55 }
+.entry { padding: 10px 0; border-top: 1px solid #c5dcd5; font-size: 14px }
+.entry .link, .choice-summary .link { padding: 4px 0; text-decoration: underline; background: transparent }
+.choice-summary .link { margin-left: 12px }
+.entry .actions button { margin: 0; padding: 4px 0 }
+.book label, .book select { display: block; width: 100%; margin: 8px 0 }
+.book select, .book input, .book textarea { margin: 4px 0 10px; width: 100%; background: white }
+.choice-summary, .applied { margin: 8px 0; font-size: 14px; color: #185d55 }
+.composer { margin-top: 18px }
+.response strong { text-transform: none }

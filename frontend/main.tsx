@@ -1,3 +1,4 @@
+import { identify, type Workspace } from "./Glossary"
 import Assistant from './Assistant'
 import RankingDemo from './RankingDemo'
 import { useEffect, useState, type SubmitEvent } from "react"
@@ -22,6 +23,7 @@ function Explorer({ tables }: { tables: Table[] }) {
 }
 
 function App() {
+  const [workspace, setWorkspace] = useState<Workspace>()
   const [revision, setRevision] = useState(0)
   const [tables, setTables] = useState<Table[]>([])
   const [sample, setSample] = useState(false)
@@ -30,13 +32,14 @@ function App() {
   const [busy, setBusy] = useState(false)
   const [connecting, setConnecting] = useState(false)
 
-  async function load(label: string, path: string, options?: RequestInit) {
+  async function load(label: string, path: string, options?: RequestInit, identity: unknown = label) {
     setError("")
     setBusy(true)
     try {
       const response = await fetch("/api/" + path, options)
       const data = await response.json()
       if (!response.ok) throw new Error(data.detail)
+      setWorkspace(await identify([path, identity], data))
       setSample(path === "sample")
       setRevision(n => n + 1)
       setTables(data)
@@ -55,7 +58,7 @@ function App() {
     load(String(fields.database), "connect", {
       method: "POST", headers: {"Content-Type": "application/json"},
       body: JSON.stringify(fields),
-    })
+    }, [fields.host, fields.port, fields.database, fields.namespace, fields.username])
   }
 
   useEffect(() => { load("shop.sql", "sample") }, [])
@@ -99,7 +102,7 @@ function App() {
         <h1>Query workspace</h1>
         {error && <p role="alert">{error}</p>}
         <p aria-live="polite">{busy ? "Reading schema…" : source + "  /  " + tables.length + (tables.length === 1 ? " table" : " tables")}</p>
-        {tables.length > 0 && <Assistant key={revision} tables={tables} />}
+        {workspace && tables.length > 0 && <Assistant workspace={workspace} key={revision} tables={tables} />}
         {sample && <RankingDemo />}
         <h2 className="schema-heading">Schema explorer</h2>
         <Explorer tables={tables} />

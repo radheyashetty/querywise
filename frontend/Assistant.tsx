@@ -1,12 +1,24 @@
+import Glossary, { useGlossary, type Definition, type Workspace } from "./Glossary"
 import { useState } from "react"
 import type { Table } from "./main"
 
-type Answer = { question: string; answer: string }
+type Answer = { question: string; answer: string; expression?: string }
 type Option = { id: string; label: string; expression: string }
 type Question = { title: string; options: Option[]; default_option_id: string }
-type Result = { status: string; message: string; sql: string | null; questions: Question[] }
+type Result = { status: string; message: string; sql: string | null; questions: Question[]; definitions_used: Definition[] }
 
-export default function Assistant({ tables }: { tables: Table[] }) {
+type Turn = { text: string; sql: string; answers: Answer[]; definitions: Definition[]; message: string }
+
+function serialize(answers: Answer[]) {
+  return answers.map(({question, answer, expression}) => ({
+    question, answer: expression ? answer + " (" + expression + ")" : answer,
+  }))
+}
+
+export default function Assistant({ tables, workspace }: { tables: Table[]; workspace: Workspace }) {
+  const book = useGlossary(workspace)
+  const [turns, setTurns] = useState<Turn[]>([])
+  const last = turns.at(-1)
   const [text, setText] = useState("")
   const [confirmed, setConfirmed] = useState<Answer[]>([])
   const [choices, setChoices] = useState<Record<number, string>>({})
@@ -29,23 +41,38 @@ export default function Assistant({ tables }: { tables: Table[] }) {
   function selectedAnswer(q: Question, index: number) {
     if (choices[index] === "custom") return custom[index]?.trim() || ""
     const option = q.options.find(o => o.id === choices[index])
-    return option ? option.label + " (" + option.expression + ")" : ""
+    return option?.label ?? ""
   }
 
   async function ask() {
     const answers = [...confirmed, ...questions.map((q, i) => ({
       question: q.title, answer: selectedAnswer(q, i),
+      expression: q.options.find(o => o.id === choices[i])?.expression,
     }))]
+    const history = turns.slice(-6).map(turn => ({
+      text: turn.text, sql: turn.sql,
+      answers: serialize([...turn.answers, ...turn.definitions.map(d => ({
+        question: d.term, answer: d.meaning,
+      }))]).slice(-50),
+    }))
     setBusy(true)
     setError("")
     setCopied(false)
     try {
       const response = await fetch("/api/ask", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ tables, text: text.trim(), answers, consent: true }),
+        body: JSON.stringify({ tables, text: text.trim(), answers: serialize(answers),
+          history, glossary: book.active, consent: true }),
       })
       const data = await response.json()
       if (!response.ok) throw new Error(data.detail || "Please try again.")
+      if (data.status === "success" && data.sql) {
+        setTurns([...turns, { text: text.trim(), answers, sql: data.sql,
+          definitions: data.definitions_used, message: data.message }])
+        reset()
+        setText("")
+        return
+      }
       setResult(data)
       setConfirmed(answers)
       setChoices({})
@@ -57,15 +84,57 @@ export default function Assistant({ tables }: { tables: Table[] }) {
     }
   }
 
+  function renderAnswers(answers: Answer[]) {
+    return answers.map((a, i) => <div key={i} className="choice-summary">
+      {a.question} <strong>{a.answer}</strong>
+      <button type="button" className="link" disabled={busy || book.entries.length >= 50}
+        onClick={() => {
+          book.edit(undefined, a.answer, a.expression)
+          document.querySelector(".book")?.scrollIntoView({block: "start"})
+        }}>Save as term</button>
+    </div>)
+  }
+
   return <article className="assistant">
-    <form onSubmit={e => { e.preventDefault(); ask() }}>
-      <label htmlFor="question">Ask about these tables</label>
+    <div className="chat-title">
+      <strong>{turns.length ? "Conversation · " + turns.length : "Ask about these tables"}</strong>
+      <button className="secondary" disabled={busy} onClick={() => {
+        setTurns([]); reset(); setText(""); book.newChat()
+      }}>New chat</button>
+    </div>
+    <Glossary book={book} tables={tables} busy={busy} />
+    {turns.slice(0, -1).map((turn, i) => <details key={i} className="past">
+      <summary>{turn.text}</summary>
+      {renderAnswers(turn.answers)}
+      {turn.definitions.map(d => <div key={d.term}><b>{d.term}</b> · {d.meaning}</div>)}
+      <pre>{turn.sql}</pre>
+    </details>)}
+    {last && <section className="response" aria-live="polite">
+      <strong>{last.text}</strong>
+      {renderAnswers(last.answers)}
+      {last.definitions.map(d => <div className="applied" key={d.term}>
+        Used <b>{d.term}</b> · {d.meaning}
+      </div>)}
+      <p>{last.message}</p>
+      <pre>{last.sql}</pre>
+      <div className="actions">
+        <button className="secondary" onClick={async () => {
+          try {
+            await navigator.clipboard.writeText(last.sql)
+            setCopied(true)
+          } catch { setError("Select the SQL text and copy it manually.") }
+        }}>{copied ? "Copied" : "Copy SQL"}</button>
+        <span>SQL preview · Not executed</span>
+      </div>
+    </section>}
+    <form className="composer" onSubmit={e => { e.preventDefault(); ask() }}>
+      <label htmlFor="question">{last ? "Ask a follow-up" : "Your question"}</label>
       <textarea id="question" rows={2} maxLength={2000} value={text} disabled={busy}
-        placeholder={"Try: How many rows are in " + tables[0].name + "?"}
+        placeholder={last ? "Now show only the first 5" : "Try: How many rows are in " + tables[0].name + "?"}
         onChange={e => { setText(e.target.value); reset() }} />
       {confirmed.length > 0 && <section className="confirmed">
         <strong>Confirmed choices</strong>
-        {confirmed.map((a, i) => <div key={i}>{a.question} <b>{a.answer}</b></div>)}
+        {renderAnswers(confirmed)}
       </section>}
       {questions.map((q, i) => <fieldset key={i} disabled={busy}>
         <legend>{q.title}</legend>
@@ -84,8 +153,8 @@ export default function Assistant({ tables }: { tables: Table[] }) {
             setCustom({ ...custom, [i]: e.target.value })
           }} />
       </fieldset>)}
-      <p>Sending shares your question, answers, table and column names, types and keys with Gemini.
-        Use non-sensitive schemas only. No database rows or connection credentials are sent.</p>
+      <p>Gemini receives schema metadata, the question, matching definitions and up to six previous
+        turns with SQL and choices. Use non-sensitive data only.</p>
       <div className="actions">
         <button disabled={busy || !text.trim() || questions.some((q, i) => !selectedAnswer(q, i))}>
           {busy ? "Checking schema…" : questions.length ? "Confirm and send" : "Ask Gemini"}
@@ -98,18 +167,6 @@ export default function Assistant({ tables }: { tables: Table[] }) {
     {result && !questions.length && <section aria-live="polite" className="response">
       <strong>{result.sql ? "SQL preview" : result.status.replaceAll("_", " ")}</strong>
       <p>{result.message}</p>
-      {result.sql && <>
-        <pre>{result.sql}</pre>
-        <div className="actions">
-          <button className="secondary" onClick={async () => {
-            try {
-              await navigator.clipboard.writeText(result.sql!)
-              setCopied(true)
-            } catch { setError("Select the SQL text and copy it manually.") }
-          }}>{copied ? "Copied" : "Copy SQL"}</button>
-          <span>Not executed · Review before running</span>
-        </div>
-      </>}
     </section>}
   </article>
 }
