@@ -69,3 +69,13 @@ def test_google_env_key_takes_priority(monkeypatch):
     result = client.post(path, json=question)
     assert result.status_code == 429
     assert "vault-placeholder" not in result.text
+
+
+def test_timeout_is_distinct_from_invalid_output(monkeypatch):
+    def timeout(*args, **kwargs):
+        raise httpx.ReadTimeout("sensitive details")
+
+    monkeypatch.setattr(httpx, "post", timeout)
+    result = client.post(path, json=question)
+    assert result.status_code == 504
+    assert "sensitive" not in result.text

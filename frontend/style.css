@@ -33,3 +33,30 @@ small, footer { width: 100%; font: 12px/1.5 monospace; color: #126c5a }
 fieldset { border: none; padding: 0; margin: 8px 0 }
 legend { margin-bottom: 6px }
 pre { overflow-x: auto; background: #142f38; color: #ddf6ec; padding: 15px; border-radius: 8px }
+.assistant { padding: 22px; box-shadow: 0 4px 16px #153f4307 }
+.assistant label { text-transform: none }
+.assistant label[for=question], legend { font-weight: 650; font-size: 17px }
+.assistant p { font-size: 14px; margin: 10px 0 16px }
+textarea, select { font: inherit; border-radius: 8px; border: 1px solid #b5c9c9; padding: 12px }
+textarea { display: block; width: 100%; resize: vertical; margin-top: 10px; color: inherit }
+:focus-visible { outline: 2px solid #008c7d; outline-offset: 2px }
+.actions { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; font-size: 14px }
+.actions button { width: auto; margin: 0; padding: 10px 20px }
+.actions span { color: #536375 }
+.assistant fieldset { margin: 20px 0; min-width: 0 }
+.option { display: flex; align-items: center; border: 1px solid #dce4e6; padding: 10px; margin: 6px 0; border-radius: 8px; cursor: pointer }
+.option:has(:checked) { background: #e6f4f0; border-color: #096e60 }
+.option input[type=radio] { width: auto; margin: 0 12px 0 2px; accent-color: #096e60 }
+.option code { display: block; margin-top: 3px; font-size: 12px }
+.option em { font-size: 12px; font-style: normal; color: #096e60; margin-left: 5px }
+.confirmed, .response { padding-top: 16px; margin-top: 18px; border-top: 1px solid #dce4e6 }
+.confirmed { color: #185d55; font-size: 14px }
+.response strong { text-transform: capitalize }
+.schema-heading { margin-top: 26px }
+.demo summary { cursor: pointer; color: #185d55; font-weight: 600 }
+.demo form { margin-top: 14px }
+.demo select { margin: 0 12px 10px 0; padding: 8px }
+details.demo { padding: 0 }
+main { grid-template-columns: 276px minmax(0,1fr) }
+.workspace { overflow-wrap: anywhere }
+@media(max-width: 750px) { .assistant { padding: 14px } aside p { margin-bottom: 8px } }

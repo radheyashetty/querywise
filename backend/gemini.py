@@ -68,7 +68,7 @@ def generate(system: str, text: str, output: type[BaseModel]):
         },
     }
     try:
-        response = httpx.post(url, headers={"x-goog-api-key": key}, json=payload, timeout=45)
+        response = httpx.post(url, headers={"x-goog-api-key": key}, json=payload, timeout=60)
         if response.status_code == 402:
             raise HTTPException(
                 402, "Gemini reported a billing issue. Check free-tier access in AI Studio or use the offline example."
@@ -76,7 +76,15 @@ def generate(system: str, text: str, output: type[BaseModel]):
         if response.status_code == 429:
             raise HTTPException(429, "Gemini quota reached. Try the offline example.")
         response.raise_for_status()
-        raw = response.json()["candidates"][0]["content"]["parts"][0]["text"]
+        parts = response.json()["candidates"][0]["content"]["parts"]
+        raw = "".join(p.get("text", "") for p in parts if not p.get("thought"))
         return output.model_validate_json(raw)
-    except (httpx.HTTPError, KeyError, IndexError, TypeError, ValueError):
+    except httpx.TimeoutException:
+        raise HTTPException(504, "Gemini took too long. Your answers are still here. Please retry.") from None
+    except httpx.HTTPStatusError as error:
+        code = error.response.status_code
+        raise HTTPException(502, f"Gemini returned HTTP {code}. Please retry or check API access.") from None
+    except httpx.HTTPError:
+        raise HTTPException(502, "Cannot reach Gemini. Check the network connection.") from None
+    except (KeyError, IndexError, TypeError, ValueError, AttributeError):
         raise HTTPException(502, "Could not read a valid Gemini response.") from None

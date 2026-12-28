@@ -1,10 +1,11 @@
+import Assistant from './Assistant'
 import RankingDemo from './RankingDemo'
 import { useEffect, useState, type SubmitEvent } from "react"
 import { createRoot } from "react-dom/client"
 import "./style.css"
 
 type Column = { name: string; type: string; constraints: string[] }
-type Table = { name: string; columns: Column[]; constraints: string[] }
+export type Table = { name: string; columns: Column[]; constraints: string[] }
 
 function Explorer({ tables }: { tables: Table[] }) {
   return <section className="cards">
@@ -21,6 +22,7 @@ function Explorer({ tables }: { tables: Table[] }) {
 }
 
 function App() {
+  const [revision, setRevision] = useState(0)
   const [tables, setTables] = useState<Table[]>([])
   const [sample, setSample] = useState(false)
   const [source, setSource] = useState("")
@@ -36,6 +38,7 @@ function App() {
       const data = await response.json()
       if (!response.ok) throw new Error(data.detail)
       setSample(path === "sample")
+      setRevision(n => n + 1)
       setTables(data)
       setSource(label)
       setConnecting(false)
@@ -86,22 +89,25 @@ function App() {
             </label>)}
           <button disabled={busy}>Read schema</button>
         </form> : <>
-          <p>Use a UTF-8 file with CREATE TABLE statements only. Up to 5 MB.</p>
+          <p>Upload UTF-8 CREATE TABLE statements and optional ADD CONSTRAINT statements. Up to 5 MB.</p>
           <button className="link" disabled={busy} onClick={() => load("shop.sql", "sample")}>
             Load example shop
           </button>
         </>}
       </aside>
       <div className="workspace">
-        <h1>Schema explorer</h1>
+        <h1>Query workspace</h1>
         {error && <p role="alert">{error}</p>}
         <p aria-live="polite">{busy ? "Reading schema…" : source + "  /  " + tables.length + (tables.length === 1 ? " table" : " tables")}</p>
-        <Explorer tables={tables} />
+        {tables.length > 0 && <Assistant key={revision} tables={tables} />}
         {sample && <RankingDemo />}
+        <h2 className="schema-heading">Schema explorer</h2>
+        <Explorer tables={tables} />
       </div>
     </main>
   </>
 }
 
 createRoot(document.getElementById("root")!).render(<App />)
+
 
