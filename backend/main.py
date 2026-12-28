@@ -1,7 +1,7 @@
 from pathlib import Path
 
 import psycopg
-from fastapi import FastAPI, HTTPException, Request, UploadFile
+from fastapi import FastAPI, HTTPException, Request, Response, UploadFile
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
@@ -12,7 +12,7 @@ from backend.assistant import AskRequest, answer_question
 from backend.glossary import DefinitionRequest, validate_definition
 from backend.gemini import Question, ask_shop
 from backend.ranking import Ranking, rank_customers
-from backend.schema_reader import read_schema
+from backend.schema_reader import is_mysql_dump, read_schema
 
 app = FastAPI(title="QueryWise")
 root = Path(__file__).parents[1]
@@ -31,16 +31,21 @@ def sample():
 
 
 @app.post("/api/upload")
-def upload(file: UploadFile):
+def upload(file: UploadFile, response: Response):
     if not (file.filename or "").lower().endswith(".sql"):
         raise HTTPException(400, "Choose a .sql file.")
     data = file.file.read(max_bytes + 1)
     if len(data) > max_bytes:
         raise HTTPException(413, "File exceeds 5 MB.")
     try:
-        return read_schema(data.decode("utf-8-sig"))
-    except (UnicodeError, SqlglotError, RecursionError):
-        raise HTTPException(400, "Check the SQL syntax and UTF-8 encoding.")
+        sql = data.decode("utf-8-sig")
+        if is_mysql_dump(sql):
+            response.headers["X-Schema-Source"] = "mysql"
+        return read_schema(sql)
+    except UnicodeError:
+        raise HTTPException(400, "Save your SQL file as UTF-8 and upload it again.")
+    except (SqlglotError, RecursionError):
+        raise HTTPException(400, "Could not parse the SQL. Try exporting just the CREATE TABLE definitions.")
     except ValueError as error:
         raise HTTPException(400, str(error))
 

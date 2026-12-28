@@ -10,7 +10,7 @@ from sqlglot import exp
 from sqlglot.errors import SqlglotError
 
 from . import gemini
-from .catalog import Table, describe
+from .catalog import Table, describe, schema_overview, wants_overview
 from .context import active_history, requested_limit, resize_query, single_total
 from .glossary import Definition, relevant_rules
 from .validation import check_expression, check_query, option_label
@@ -144,6 +144,8 @@ def period_question(request: AskRequest, plan: Plan, rules: list[Definition]) ->
 
 
 def answer_question(request: AskRequest):
+    if wants_overview(request.text):
+        return schema_overview(request.tables)
     if not request.consent:
         raise HTTPException(400, "Confirm sharing the schema and question with Gemini.")
     # Check the transcript against the current schema before sending it anywhere.

@@ -1,13 +1,58 @@
 """Read table definitions without running any uploaded SQL."""
 
+import re
+
 import sqlglot
 from sqlglot import exp
 from sqlglot.optimizer.normalize_identifiers import normalize_identifiers
 
 
+def is_mysql_dump(sql: str) -> bool:
+    return bool(re.search(
+        r"(?im)^\s*(?:--\s*MySQL dump|USE\s+[`\w]+\s*;|"
+        r"CREATE\s+TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?`|\)\s*ENGINE\s*=)",
+        sql,
+    ))
+
+
+def mysql_definitions(sql: str):
+    # The tokenizer keeps semicolons in strings and comments inside their tokens.
+    # Skip INSERT payloads without building syntax trees for thousands of rows.
+    first = None
+    for token in sqlglot.tokenize(sql, read="mysql"):
+        if token.token_type.name != "SEMICOLON":
+            if first is None:
+                first = token
+            continue
+        if first:
+            yield from mysql_statement(first, sql[first.start:token.start])
+            first = None
+    if first:
+        yield from mysql_statement(first, sql[first.start:])
+
+
+def mysql_statement(first, text):
+    if first.text.upper() in {"USE", "DROP", "INSERT", "SET", "LOCK", "UNLOCK"}:
+        return
+    statement = sqlglot.parse_one(text, read="mysql")
+    if isinstance(statement, exp.Create) and statement.kind == "DATABASE":
+        return
+    # Preserve MySQL's mixed-case names in PostgreSQL previews.
+    for ident in statement.find_all(exp.Identifier):
+        if ident.name != ident.name.lower():
+            ident.set("quoted", True)
+    for dtype in list(statement.find_all(exp.DataType)):
+        if dtype.this.name.endswith("BLOB"):
+            dtype.replace(exp.DataType.build("BYTEA", dialect="postgres"))
+        elif dtype.this.name in {"INT", "SMALLINT", "BIGINT", "TINYINT"}:
+            dtype.set("expressions", [])
+    yield statement
+
+
 def read_schema(sql: str) -> list[dict]:
     tables = {}
-    for statement in sqlglot.parse(sql, read="postgres"):
+    statements = mysql_definitions(sql) if is_mysql_dump(sql) else sqlglot.parse(sql, read="postgres")
+    for statement in statements:
         if statement is None:
             continue
         if isinstance(statement, exp.Alter) and statement.kind == "TABLE":

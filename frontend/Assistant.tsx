@@ -44,7 +44,7 @@ export default function Assistant({ tables, workspace }: { tables: Table[]; work
     return option?.label ?? ""
   }
 
-  async function ask() {
+  async function ask(overview = false) {
     const answers = [...confirmed, ...questions.map((q, i) => ({
       question: q.title, answer: selectedAnswer(q, i),
       expression: q.options.find(o => o.id === choices[i])?.expression,
@@ -61,8 +61,8 @@ export default function Assistant({ tables, workspace }: { tables: Table[]; work
     try {
       const response = await fetch("/api/ask", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ tables, text: text.trim(), answers: serialize(answers),
-          history, glossary: book.active, consent: true }),
+        body: JSON.stringify({ tables, text: overview ? "Explain this file" : text.trim(), answers: overview ? [] : serialize(answers),
+          history: overview ? [] : history, glossary: overview ? [] : book.active, consent: !overview }),
       })
       const data = await response.json()
       if (!response.ok) throw new Error(data.detail || "Please try again.")
@@ -153,20 +153,22 @@ export default function Assistant({ tables, workspace }: { tables: Table[]; work
             setCustom({ ...custom, [i]: e.target.value })
           }} />
       </fieldset>)}
-      <p>Gemini receives schema metadata, the question, matching definitions and up to six previous
+      <p>Explain schema runs locally. Gemini queries share schema metadata, the question, matching definitions and up to six previous
         turns with SQL and choices. Use non-sensitive data only.</p>
       <div className="actions">
         <button disabled={busy || !text.trim() || questions.some((q, i) => !selectedAnswer(q, i))}>
           {busy ? "Checking schema…" : questions.length ? "Confirm and send" : "Ask Gemini"}
         </button>
+        {!questions.length && <button type="button" className="secondary" disabled={busy}
+          onClick={() => ask(true)}>Explain schema</button>}
         {(result || error) && <button type="button" className="secondary" disabled={busy}
           onClick={() => { reset(); setText("") }}>Clear draft</button>}
       </div>
     </form>
     {error && <p role="alert">{error}</p>}
     {result && !questions.length && <section aria-live="polite" className="response">
-      <strong>{result.status.replaceAll("_", " ")}</strong>
-      <p>{result.message}</p>
+      <strong>{result.status === "schema_overview" ? "Schema overview" : result.status.replaceAll("_", " ")}</strong>
+      {result.message.split("\n").filter(Boolean).map((line, index) => <p key={index}>{line}</p>)}
     </section>}
   </article>
 }

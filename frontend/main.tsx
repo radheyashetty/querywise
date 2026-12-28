@@ -43,10 +43,12 @@ function App() {
       setSample(path === "sample")
       setRevision(n => n + 1)
       setTables(data)
-      setSource(label)
+      const mysql = response.headers.get("X-Schema-Source") === "mysql"
+      setSource(mysql ? label + " (MySQL schema only)" : label)
       setConnecting(false)
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not load schema.")
+      const detail = err instanceof Error ? err.message : "Could not load schema."
+      setError(label + " failed to load. " + detail + (source ? " Still viewing " + source + "." : ""))
     } finally {
       setBusy(false)
     }
@@ -92,7 +94,7 @@ function App() {
             </label>)}
           <button disabled={busy}>Read schema</button>
         </form> : <>
-          <p>Upload UTF-8 CREATE TABLE statements and optional ADD CONSTRAINT statements. Up to 5 MB.</p>
+          <p>Upload PostgreSQL definitions or a MySQL dump (UTF-8, up to 5 MB). Only the schema is read. Previews use PostgreSQL.</p>
           <button className="link" disabled={busy} onClick={() => load("shop.sql", "sample")}>
             Load example shop
           </button>

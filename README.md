@@ -20,9 +20,13 @@ The schema explorer and the shop's offline ranking example work without an API k
 
 ## Choose a source
 
-- **SQL file** — Upload UTF-8 PostgreSQL CREATE TABLE definitions, optionally followed by ALTER TABLE ADD CONSTRAINT. Limit files to 5 MB and 50 tables. Omit data, permissions and unrelated dump commands. Uploaded SQL is parsed locally and never executed.
+- **SQL file** — Upload UTF-8 PostgreSQL CREATE TABLE definitions, optionally followed by ALTER TABLE ADD CONSTRAINT. Limit files to 5 MB and 50 tables. The importer also recognizes common MySQL dumps with USE, backtick-quoted CREATE TABLE or ENGINE markers. It skips setup, DROP TABLE and INSERT statements in those dumps. This is a schema preview, not a full migration. Queries still target PostgreSQL. Uploaded SQL is parsed locally and never executed.
 - **PostgreSQL** — Use a dedicated read-only account and choose a schema with up to 50 readable tables. Remote hosts require a trusted TLS certificate. The backend reads metadata, closes the connection and keeps no database password. Reconnect to refresh the snapshot.
 - **Sample shop** — Try “Who are the top five customers this year?” or expand the offline example.
+
+## Explain a file locally
+
+Choose **Explain schema** or ask "explain this file" to list tables, columns and links. This overview requires no Gemini key and does not inspect the values in inserted rows.
 
 ## Ask and refine
 
